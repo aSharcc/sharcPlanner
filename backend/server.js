@@ -156,6 +156,12 @@ if (!process.env.SESSION_SECRET || !process.env.GOOGLE_CLIENT_ID || !process.env
 app.use(express.json()); // sets middleware to convert JSON into js objects
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static("public"));
+app.use((req, res, next) => {
+  if (process.env.NODE_ENV === "production") {
+    req.headers["x-forwarded-proto"] = "https";
+  }
+  next();
+});
 app.use(session({
     store: new PgSession({
         pool: pool,
@@ -233,9 +239,6 @@ app.get("/api/auth/google", loginLimit, (req, res) => {
  
 app.get("/api/auth/callback", async (req, res) => {
     const { code, error, state } = req.query;
-    console.log(req.secure);
-    console.log(req.protocol);
-    console.log(req.get("x-forwarded-proto"));
     if (error) { // if the auth returned an error
         return res.status(400).json({ error: `google auth failed: ${error} :c` });
     }
