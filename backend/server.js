@@ -11,7 +11,7 @@ import { rateLimit } from  "express-rate-limit";
 
 const app = express(); // start the webapp with express
 if (process.env.NODE_ENV === "production") {
-    app.set("trust proxy", 1); // I dont know how many proxy layers i have
+    app.set("trust proxy", 1); // Nest has 1 layer, other ones may differ. If logging in isnt working, change this.
 }
 const PORT = process.env.PORT || 8000; // set the port to what's in .env else 8000
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
