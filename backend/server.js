@@ -22,8 +22,8 @@ const pool = new Pool({
     idleTimeoutMillis: 30000
 });
 
-pool.on("connect", (client) => {
-    client.query("SET statement_timeout = 10000").catch((error) => {
+pool.on("connect", async (client) => {
+    await client.query("SET statement_timeout = 10000").catch((error) => {
         console.log("Failed to set database timeout.", error);
     });
 });
