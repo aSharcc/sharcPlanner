@@ -11,20 +11,32 @@ import { rateLimit } from  "express-rate-limit";
 
 const app = express(); // start the webapp with express
 if (process.env.NODE_ENV === "production") {
-    app.set("trust proxy", true);
+    app.set("trust proxy", 1); // I dont know how many proxy layers i have
 }
 const PORT = process.env.PORT || 8000; // set the port to what's in .env else 8000
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const { Pool } = pg;
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
+    connectionTimeoutMillis: 2000,
+    idleTimeoutMillis: 30000
+});
+
+pool.on("connect", (client) => {
+    client.query("SET statement_timeout = 10000").catch((error) => {
+        console.log("Failed to set database timeout.", error);
+    });
+});
+
+pool.on("error", (error, client) => {
+    console.log("Error on database", error);
 });
 
 const PgSession = connectPgSimple(session);
 
 const auth = new google.auth.OAuth2({
     clientId: process.env.GOOGLE_CLIENT_ID,
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET,           
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
     redirectUri: process.env.GOOGLE_REDIRECT_URI
 });
 
@@ -32,6 +44,14 @@ const SCOPES = ["https://www.googleapis.com/auth/calendar.events",
     "https://www.googleapis.com/auth/userinfo.email",
     "https://www.googleapis.com/auth/userinfo.profile"
 ]; // read and write calendar events and view user info
+
+const generalLimit = rateLimit({ // Limits are based on IP
+    windowMs: 60*60*1000,
+    limit: 300,
+    message: { error: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)" },
+    standardHeaders: "draft-8",
+    legacyHeaders: false
+});
 
 const publicGetLimit = rateLimit({
     windowMs: 60*60*1000,
@@ -68,7 +88,7 @@ const groupCreateLimit = rateLimit({
 const groupCalendarLimit = rateLimit({
     windowMs: 60*60*1000,
     limit: 20,
-    message: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)",
+    message: { error: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)" },
     standardHeaders: "draft-8",
     legacyHeaders: false
 });
@@ -76,7 +96,7 @@ const groupCalendarLimit = rateLimit({
 const generateSlotLimit = rateLimit({
     windowMs: 60*60*1000,
     limit: 20,
-    message: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)",
+    message: { error: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)" },
     standardHeaders: "draft-8",
     legacyHeaders: false
 });
@@ -84,7 +104,7 @@ const generateSlotLimit = rateLimit({
 const finaliseLimit = rateLimit({
     windowMs: 60*60*1000,
     limit: 20,
-    message: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)",
+    message: { error: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)" },
     standardHeaders: "draft-8",
     legacyHeaders: false
 });
@@ -92,7 +112,7 @@ const finaliseLimit = rateLimit({
 const addEventLimit = rateLimit({
     windowMs: 60*60*1000,
     limit: 50,
-    message: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)",
+    message: { error: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)" },
     standardHeaders: "draft-8",
     legacyHeaders: false
 });
@@ -100,7 +120,7 @@ const addEventLimit = rateLimit({
 const submissionsFetchLimit = rateLimit({
     windowMs: 60*60*1000,
     limit: 100,
-    message: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)",
+    message: { error: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)" },
     standardHeaders: "draft-8",
     legacyHeaders: false
 });
@@ -108,13 +128,29 @@ const submissionsFetchLimit = rateLimit({
 const groupFetchLimit = rateLimit({
     windowMs: 60*60*1000,
     limit: 100,
-    message: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)",
+    message: { error: "Rate limited !! Please try again later. (tell me if this activated under normal use so i can change it)" },
     standardHeaders: "draft-8",
     legacyHeaders: false
 });
 
-if (!process.env.SESSION_SECRET) {
-    throw new Error("SESSION_SECRET is required");
+const loginLimit = rateLimit({
+    windowMs: 5*60*1000,
+    limit: 5,
+    message: { error: "Rate limited !! Please try again later." },
+    standardHeaders: "draft-8",
+    legacyHeaders: false
+});
+
+const generateEventsLimit = rateLimit({
+    windowMs: 60*60*1000,
+    limit: 20,
+    message: { error: "Rate limited !! Please try again later." },
+    standardHeaders: "draft-8",
+    legacyHeaders: false
+});
+
+if (!process.env.SESSION_SECRET || !process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET || !process.env.GOOGLE_REDIRECT_URI || !process.env.GEMINI_API_KEY || !process.env.DATABASE_URL) {
+    throw new Error("missing environmental variables");
 }
 
 app.use(express.json()); // sets middleware to convert JSON into js objects
@@ -131,7 +167,7 @@ app.use(session({
     saveUninitialized: false,
     cookie: {
         secure: process.env.NODE_ENV === "production",
-        httpOnly: true,
+        httpOnly: true, 
         sameSite: "lax",    
         maxAge: 1000 * 60 * 60 * 24 * 30 // 30 days
     }
@@ -166,12 +202,15 @@ function authenticateGoogle(req, res, next) {
     next();
 }
 
-app.get("/api/auth/google", (req, res) => {
+app.get("/api/auth/google", loginLimit, (req, res) => {
     const state = crypto.randomBytes(32).toString('hex');
 
-    let returnTo = req.query.returnTo || req.get('referrer') || "/";
+    let returnTo = req.query.returnTo || "/";
 
-    if (!returnTo.startsWith("/")) {
+    if (typeof returnTo !== "string") {
+        returnTo = "/";
+    }
+    if (!returnTo.startsWith("/") || returnTo.includes("//") || returnTo.includes("\\")) {
         returnTo = "/";
     }
 
@@ -257,7 +296,7 @@ app.post("/api/auth/logout", (req, res) => {
     });
 });
 
-app.get("/api/calendar/events", authenticateGoogle, async (req, res) => {
+app.get("/api/calendar/events", generalLimit, authenticateGoogle, async (req, res) => {
     try {
         const calendar = google.calendar({ version: "v3", auth: req.authClient });
         const response = await calendar.events.list({
@@ -332,7 +371,7 @@ app.post("/api/calendar/add-event", addEventLimit, authenticateGoogle, async (re
     }
 });
 
-app.post("/api/ai/generate-events", authenticateGoogle, async (req, res) => {
+app.post("/api/ai/generate-events", generateEventsLimit, authenticateGoogle, async (req, res) => {
 
     const { timeZone, goal, time: rawTime, deadline } = req.body;
 
@@ -346,7 +385,7 @@ app.post("/api/ai/generate-events", authenticateGoogle, async (req, res) => {
         return res.status(400).json({ error: "Time must be a number greater than 0 and less than 30 hours (give me feedback if this is too low)"});
     }
 
-    let userTimeZone = "UTC"
+    let userTimeZone = "UTC";
 
     try {
         if (typeof timeZone === "string") {
@@ -374,11 +413,8 @@ app.post("/api/ai/generate-events", authenticateGoogle, async (req, res) => {
     }
 
     const todayString = new Date().toDateString();
-    if (!req.session.aiUsage || req.session.aiUsage.date !== todayString) {
-        req.session.aiUsage = { count: 0, date: todayString };
-    }
 
-    const dailyLimit = 10;
+    const dailyLimit = 20; // failed calls do add to this, i do not care
     try {
         const result = await pool.query("INSERT INTO ai_usage (user_id, usage_date, request_count) VALUES($1, CURRENT_DATE, 1) ON CONFLICT (user_id, usage_date) DO UPDATE SET request_count = ai_usage.request_count + 1 WHERE ai_usage.request_count < $2  RETURNING request_count", [req.session.userId, dailyLimit]);
         if (await result.rowCount === 0) {
@@ -623,7 +659,7 @@ app.post("/api/ai/generate-events", authenticateGoogle, async (req, res) => {
     }
 });
 
-app.get("/api/auth/status", (req, res) => {
+app.get("/api/auth/status", generalLimit, (req, res) => {
     if (req.session.userTokens && req.session.userId) {
         res.json( { isAuthenticated: true }); 
     } else {
@@ -631,7 +667,7 @@ app.get("/api/auth/status", (req, res) => {
     }
     });
 
-app.get("/api/themes/current", async (req, res) => {
+app.get("/api/themes/current", generalLimit, async (req, res) => {
     try {
         const result = await pool.query(`SELECT * FROM weekly_themes
             WHERE start_date <= CURRENT_DATE
@@ -837,7 +873,7 @@ app.post("/api/group/:id/submit", availabilitySumbitLimit, async (req, res) => {
         }
         const countResult = await pool.query(`SELECT COUNT(*) FROM group_availability WHERE group_event_id = $1`, [eventId]);
         const submissionCount = parseInt(countResult.rows[0].count, 10);
-        if (submissionCount >= 50) {
+        if (submissionCount >= 50) { // I know that it can sometimes overshoot a lil due to race conditions but i do not care, the 50 cap is just for safety
             console.log("Too many group availabilities submitted");
             return res.status(400).json({ error: "availability submissions are full !!" });
         }
@@ -916,13 +952,11 @@ app.post("/api/group/:id/generate_slots", generateSlotLimit, authenticateGoogle,
             return res.status(404).json({ error: "No availability submitted yet !!" });
         }
 
+
         // Find the optimal times
         const todayString = new Date().toDateString();
-        if (!req.session.aiUsage || req.session.aiUsage.date !== todayString) {
-            req.session.aiUsage = { count: 0, date: todayString };
-        }
 
-        const dailyLimit = 10;
+        const dailyLimit = 20; // failed ai uses do add to this, i do not care.
         try {
             const result = await pool.query("INSERT INTO ai_usage (user_id, usage_date, request_count) VALUES($1, CURRENT_DATE, 1) ON CONFLICT (user_id, usage_date) DO UPDATE SET request_count = ai_usage.request_count + 1 WHERE ai_usage.request_count < $2  RETURNING request_count", [req.session.userId, dailyLimit]);
             if (await result.rowCount === 0) {
@@ -1173,11 +1207,11 @@ app.post("/api/group/:id/finalise", finaliseLimit, authenticateGoogle, async (re
     }
 });
 
-app.post("/api/group/:id/calendar-sync", authenticateGoogle, groupCalendarLimit, async (req, res) => {
+app.post("/api/group/:id/calendar-sync", groupCalendarLimit, authenticateGoogle, async (req, res) => {
     const eventId = req.params.id;
     const { timeZone } = req.body;
 
-    if (!uuidValidate(eventId)) {
+    if (!uuidValidate(eventId)) { 
         return res.status(400).json({ error: "Invalid event ID" });
     }
 
@@ -1242,7 +1276,7 @@ app.post("/api/group/:id/calendar-sync", authenticateGoogle, groupCalendarLimit,
     }
 });
 
-app.get("/api/auth/me", authenticateGoogle, async (req, res) => {
+app.get("/api/auth/me", generalLimit, authenticateGoogle, async (req, res) => {
     try {
         const OAuth2 = google.oauth2({ version: "v2", auth: req.authClient }); 
         const userInfo = await OAuth2.userinfo.get();
