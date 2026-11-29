@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS group_availability (
     available_slots JSONB
 );
 
-CREATE UNIQUE INDEX check_unique_name ON group_availability (group_event_id, LOWER(participant_name));
+CREATE UNIQUE INDEX IF NOT EXISTS check_unique_name ON group_availability (group_event_id, LOWER(participant_name));
 
 CREATE INDEX IF NOT EXISTS idx_group_availability_group_event_id ON group_availability (group_event_id);
 

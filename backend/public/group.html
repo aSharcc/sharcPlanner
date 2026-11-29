@@ -134,8 +134,8 @@
 
                     const data = await response.json();
 
-                    userInfoLi.innerHTML = `${escapeHTML(data.username)}`;
-                    username = `${escapeHTML(data.username)}`;
+                    userInfoLi.innerHTML = `${data.username}`;
+                    username = `${data.username}`;
                     document.getElementById("availability-name").value = `${username}`;
                 } catch (error) {
                     console.log(error);

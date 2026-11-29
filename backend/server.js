@@ -267,18 +267,24 @@ app.get("/api/auth/callback", async (req, res) => {
 
         const result = await pool.query(`INSERT INTO users (google_id, email, name) VALUES($1, $2, $3) ON CONFLICT (google_id) DO UPDATE SET email = EXCLUDED.email, name = EXCLUDED.name RETURNING id`, [googleId, email, name]);
         const userId = result.rows[0].id;
-
-        req.session.userTokens = tokens;
-        req.session.userId = userId;
-        req.session.save((err) => {
-            if (err) {
-                console.error("Error saving session: ", err);
+        
+        req.session.regenerate((regenError) => {
+            if (regenError) {
+                console.error("Error regenerating session: ", regenError);
                 return res.status(500).json({ error: "Server error during login :c" });
             }
+            req.session.userTokens = tokens;
+            req.session.userId = userId;
+            req.session.save((saveError) => {
+                if (saveError) {
+                    console.error("Error saving session: ", saveError);
+                    return res.status(500).json({ error: "Server error during login :c" });
+                }
 
-            console.log("Successfully authenticated !!");
+                console.log("Successfully authenticated !!");
 
-            res.redirect(redirectTo);
+                res.redirect(redirectTo);
+            });
         });
     } catch (error) {
         console.error("Error exchanging token: ", error);
@@ -877,13 +883,13 @@ app.post("/api/group/:id/submit", availabilitySumbitLimit, async (req, res) => {
             console.log("Too many group availabilities submitted");
             return res.status(400).json({ error: "availability submissions are full !!" });
         }
-        const insertResult = await pool.query(`INSERT INTO group_availability (participant_name, available_slots, group_event_id) VALUES($1, $2, $3)`, [participant_name, JSON.stringify(cleanedSlots), eventId]);
+        await pool.query(`INSERT INTO group_availability (participant_name, available_slots, group_event_id) VALUES($1, $2, $3)`, [participant_name, JSON.stringify(cleanedSlots), eventId]);
         
         res.json({ message: "Availability Submitted !!"});
     } catch (error) {
         if (error.code === '23505') { 
             console.log('Duplicate username for availability');
-            return res.status(400).json({ error: "Participant name already taken !!" });
+            return res.status(400).json({ error: "Participant name already used, if this isn't you, consider adding a surname or add a nickname to the input !!" });
         } else {
             console.error(":c Error submitting availability group event: ", error);
             res.status(500).json({ error: ":c Failed to submit availability for group event :c" });
@@ -1018,7 +1024,7 @@ app.post("/api/group/:id/generate_slots", generateSlotLimit, authenticateGoogle,
                 },
             }
         });
-        const rawText = response?.text.trim();
+        const rawText = response?.text?.trim();
         if (!rawText || typeof rawText !== "string" || rawText === "") {
             console.log("ai slots response was empty");
             return res.status(500).json({ error: "ai response was empty, maybe no slots were possible." })
@@ -1092,7 +1098,7 @@ app.post("/api/group/:id/generate_slots", generateSlotLimit, authenticateGoogle,
                 let participantsAvailable = 0;
                 for (const participant of groupAvailability.rows) { // iterate over each participant
                     const availableSlots = participant.available_slots; // get the available slots JSON
-                    for (const slot of availableSlots) {// iterate over each availability slot
+                    for (const availableSlot of availableSlots) {// iterate over each availability slot
                         if (new Date(slot.startISO).getTime() <= startISO.getTime() && new Date(slot.endISO).getTime() >= endISO.getTime()) { // check if the selected slot falls within that availability
                             participantsAvailable += 1;
                             break;
@@ -1275,13 +1281,13 @@ app.post("/api/group/:id/calendar-sync", groupCalendarLimit, authenticateGoogle,
             start: {
                 dateTime: startISO,
                 timeZone: userTimeZone,
-            }, 
+            },
             end: {
                 dateTime: endISO,
                 timeZone: userTimeZone,
             },
         };
- 
+
         const response = await calendar.events.insert({
             calendarId: "primary",
             requestBody: event,
@@ -1289,7 +1295,7 @@ app.post("/api/group/:id/calendar-sync", groupCalendarLimit, authenticateGoogle,
 
         console.log("Event created !!");
 
-        return res.json({ 
+        return res.json({
             message: "Event created successfully",
             link: response.data.htmlLink,
             event: response.data
@@ -1302,18 +1308,18 @@ app.post("/api/group/:id/calendar-sync", groupCalendarLimit, authenticateGoogle,
 
 app.get("/api/auth/me", generalLimit, authenticateGoogle, async (req, res) => {
     try {
-        const OAuth2 = google.oauth2({ version: "v2", auth: req.authClient }); 
+        const OAuth2 = google.oauth2({ version: "v2", auth: req.authClient });
         const userInfo = await OAuth2.userinfo.get();
 
-        const { name, picture } = userInfo.data; 
+        const { name, picture } = userInfo.data;
 
         res.json({ username: name, picture: picture });
     } catch (error) {
-        console.error(":c Error getting user info: ", error); 
-        res.status(500).json({ error: ":c Failed to get user info :c" }); 
+        console.error(":c Error getting user info: ", error);
+        res.status(500).json({ error: ":c Failed to get user info :c" });
     }
 });
- 
-app.listen(PORT, () => {  
+
+app.listen(PORT, () => {
     console.log(`Server running on port ${PORT} yippie !!`); // `` for formatting
 });
