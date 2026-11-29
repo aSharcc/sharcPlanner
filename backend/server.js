@@ -1099,7 +1099,7 @@ app.post("/api/group/:id/generate_slots", generateSlotLimit, authenticateGoogle,
                 for (const participant of groupAvailability.rows) { // iterate over each participant
                     const availableSlots = participant.available_slots; // get the available slots JSON
                     for (const availableSlot of availableSlots) {// iterate over each availability slot
-                        if (new Date(slot.startISO).getTime() <= startISO.getTime() && new Date(slot.endISO).getTime() >= endISO.getTime()) { // check if the selected slot falls within that availability
+                        if (new Date(availableSlot.startISO).getTime() <= startISO.getTime() && new Date(availableSlot.endISO).getTime() >= endISO.getTime()) { // check if the selected slot falls within that availability
                             participantsAvailable += 1;
                             break;
                         }
