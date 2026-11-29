@@ -1,2 +1,1 @@
 Notes from testing.
-- user is not told if the group event was automatically added to google calendar

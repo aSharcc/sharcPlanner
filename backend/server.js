@@ -1084,10 +1084,23 @@ app.post("/api/group/:id/generate_slots", generateSlotLimit, authenticateGoogle,
                     continue;
                 }
 
+                // count the number of participants available per slot
+                let participantsAvailable = 0;
+                for (const participant of groupAvailability.rows) { // iterate over each participant
+                    const availableSlots = participant.available_slots; // get the available slots JSON
+                    for (const slot of availableSlots) {// iterate over each availability slot
+                        if (new Date(slot.startISO).getTime() <= startISO.getTime() && new Date(slot.endISO).getTime() >= endISO.getTime()) { // check if the selected slot falls within that availability
+                            participantsAvailable += 1;
+                            break;
+                        }
+                    }
+                }
+
                 validSlots.push({
                     startISO: startISO.toISOString(),
                     endISO: endISO.toISOString(),
                     rating: rating,
+                    participantsAvailable: participantsAvailable
                 });
             } catch (error) {
                 console.log("error validating AI response:", error);
