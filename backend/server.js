@@ -1018,7 +1018,11 @@ app.post("/api/group/:id/generate_slots", generateSlotLimit, authenticateGoogle,
                 },
             }
         });
-        const rawText = response.text.trim();
+        const rawText = response?.text.trim();
+        if (!rawText || typeof rawText !== "string" || rawText === "") {
+            console.log("ai slots response was empty");
+            return res.status(500).json({ error: "ai response was empty, maybe no slots were possible." })
+        }
         const cleanedText = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/, "");
         let suggestedSlots;
         try {
@@ -1094,6 +1098,11 @@ app.post("/api/group/:id/generate_slots", generateSlotLimit, authenticateGoogle,
                             break;
                         }
                     }
+                }
+
+                if (participantsAvailable === 0) {
+                    console.log("No participants available for a generated slot");
+                    continue;
                 }
 
                 validSlots.push({

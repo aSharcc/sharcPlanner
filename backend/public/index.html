@@ -380,7 +380,7 @@
                                         }
                                         if (response.ok) {
                                             if (data.slots.length === 0 || data.count === 0) {
-                                                showFlash("Could not generate any slots, please try again !!", "bad");
+                                                showFlash("Could not generate any slots, maybe there are no possible slots, maybe try again !!", "bad");
                                                 return;
                                             }
                                             document.getElementById('finalise-form')?.remove();
@@ -391,7 +391,7 @@
                                             newForm.appendChild(newText);
                                             for (const slot of data.slots) {
                                                 const newLabel = document.createElement("label");
-                                                newLabel.innerText = `${new Date(slot.startISO).toLocaleString("sv-SE", {timeZone: userTimeZone})} to ${new Date(slot.endISO).toLocaleString("sv-SE", {timeZone: userTimeZone})}. Rating: ${slot.rating ?? "N/A"}`;
+                                                newLabel.innerText = `${new Date(slot.startISO).toLocaleString("sv-SE", {timeZone: userTimeZone})} to ${new Date(slot.endISO).toLocaleString("sv-SE", {timeZone: userTimeZone})}. Rating: ${slot.rating ?? "N/A"}. Participants Available: ${slot.participantsAvailable}`;
                                                 const newRadioOption = document.createElement("input");
                                                 newRadioOption.type = "radio";
                                                 newRadioOption.name = "slot-radio";
@@ -844,7 +844,7 @@
                                 return;
                             }
                             
-                            showFlash("Event Finalised and added to your google calendar !!", "hood");
+                            showFlash("Event Finalised and added to your google calendar !!", "good");
                             fetchGroupEvents();
                             groupManageDiv.innerHTML = "";
                             groupManageDiv.hidden = true;
