@@ -551,7 +551,7 @@
                     });
                 }
                 // Initial stuffs
-                openTimezoneDiv.innerHTML = `<p><strong>Your this will use the timezone ${userTimeZone} </strong> (pls tell me if this is wrong)</p>`
+                openTimezoneDiv.innerHTML = `<p><strong>This will use the timezone ${userTimeZone} </strong> (pls tell me if this is not your timezone)</p>`
                 updateLoginStatus();
                 updateFormVisability();
                 aiSwitch.addEventListener("change", updateFormVisability); 
@@ -844,6 +844,7 @@
                                 return;
                             }
                             
+                            showFlash("Event Finalised and added to your google calendar !!", "hood");
                             fetchGroupEvents();
                             groupManageDiv.innerHTML = "";
                             groupManageDiv.hidden = true;

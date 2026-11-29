@@ -1,3 +1,2 @@
 Notes from testing.
-- Make Clicking on the h1 send you to the manual event creation view
 - user is not told if the group event was automatically added to google calendar
