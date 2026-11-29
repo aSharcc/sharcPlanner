@@ -74,6 +74,7 @@
             let flashTimeout = null;
             let minDate;
             let maxDate;
+            let username = "";
 
             function showFlash(message, type) {
                 if (flashTimeout) clearTimeout(flashTimeout);
@@ -134,6 +135,8 @@
                     const data = await response.json();
 
                     userInfoLi.innerHTML = `${escapeHTML(data.username)}`;
+                    username = `${escapeHTML(data.username)}`;
+                    document.getElementById("availability-name").value = `${username}`;
                 } catch (error) {
                     console.log(error);
                 }
@@ -376,6 +379,7 @@
                                 form.reset();
                                 showFlash("availability submitted successfully !!", "good");
                                 form.hidden = true;
+                                document.getElementById("availability-name").value = `${username}`;
                             }
                         }
                     } catch (error) {
@@ -390,7 +394,6 @@
             // Initial stuffs
             timezoneDiv.innerHTML = `<p><strong>This will be using the timezone ${userTimeZone}</strong> (this should be ur timezone, pls tell me if this is wrong)</p><hr>`;
             getEvent();
-            
             updateLoginStatus();
         </script>
     </body>

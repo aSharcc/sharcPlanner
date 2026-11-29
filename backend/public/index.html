@@ -12,7 +12,7 @@
         <header class="container">
             <nav>
                 <ul>
-                    <li><h1>sharcPlanner !!</h1></li>
+                    <li><h1 id="page-heading">sharcPlanner !!</h1></li>
                 </ul>
                 <ul>
                     <li id="user-info"></li>
@@ -563,6 +563,13 @@
                 tabView.addEventListener("click", () => switchTab("view"));
                 tabGroup.addEventListener("click", () => switchTab("group"));
                 fetchEventsButton.addEventListener("click", getUserEvents);
+                document.getElementById("page-heading").style.cursor = "pointer"; // shows pointer when hovering so users know its clickable
+                document.getElementById("page-heading").addEventListener("click", () => {
+                    switchTab("create");
+                    aiSwitch.checked = false;
+                    updateFormVisability();
+                });
+
 
                 document.addEventListener("submit", async (event) => {
                     event.preventDefault();

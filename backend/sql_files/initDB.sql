@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS weekly_themes (
 CREATE TABLE IF NOT EXISTS group_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     creator_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-    title TEXT NOT NULL,
+    title TEXT NOT NULL, 
     description TEXT,
     duration NUMERIC NOT NULL,
     range_start TIMESTAMPTZ NOT NULL,
@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS group_availability (
     participant_name TEXT NOT NULL,
     available_slots JSONB
 );
+
+CREATE UNIQUE INDEX check_unique_name ON group_availability (group_event_id, LOWER(participant_name));
 
 CREATE INDEX IF NOT EXISTS idx_group_availability_group_event_id ON group_availability (group_event_id);
 

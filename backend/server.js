@@ -28,8 +28,8 @@ pool.on("connect", async (client) => {
     });
 });
 
-pool.on("error", (error, client) => {
-    console.log("Error on database", error);
+pool.on("error", (error, client) => { 
+    console.log("Error on database", error); 
 });
 
 const PgSession = connectPgSimple(session);
@@ -154,7 +154,6 @@ if (!process.env.SESSION_SECRET || !process.env.GOOGLE_CLIENT_ID || !process.env
 }
 
 app.use(express.json()); // sets middleware to convert JSON into js objects
-app.use(express.urlencoded({ extended: true }));
 app.use(express.static("public"));
 app.use((req, res, next) => {
   if (process.env.NODE_ENV === "production") {
@@ -168,7 +167,7 @@ app.use(session({
         tableName: "session",
         port: process.env.DATABASE_PORT || 5432,
     }),
-    secret: process.env.SESSION_SECRET || "defaultsecret",
+    secret: process.env.SESSION_SECRET,
     resave: false, 
     saveUninitialized: false,
     cookie: {
@@ -414,8 +413,6 @@ app.post("/api/ai/generate-events", generateEventsLimit, authenticateGoogle, asy
     if (deadlineDate.getTime() <= currentDate.getTime()) {
         return res.status(400).json({ error: "deadline must be in the future !!" });
     }
-
-    const todayString = new Date().toDateString();
 
     const dailyLimit = 20; // failed calls do add to this, i do not care
     try {
@@ -867,7 +864,7 @@ app.post("/api/group/:id/submit", availabilitySumbitLimit, async (req, res) => {
             }
             if (slotStart.getTime() >= slotEnd.getTime()) {
                 continue;
-            }
+            } 
             cleanedSlots.push({ startISO: slotStart.toISOString(), endISO: slotEnd.toISOString() });
         }
 
@@ -880,11 +877,17 @@ app.post("/api/group/:id/submit", availabilitySumbitLimit, async (req, res) => {
             console.log("Too many group availabilities submitted");
             return res.status(400).json({ error: "availability submissions are full !!" });
         }
-        await pool.query(`INSERT INTO group_availability (participant_name, available_slots, group_event_id) VALUES($1, $2, $3)`, [participant_name, JSON.stringify(cleanedSlots), eventId]);
+        const insertResult = await pool.query(`INSERT INTO group_availability (participant_name, available_slots, group_event_id) VALUES($1, $2, $3)`, [participant_name, JSON.stringify(cleanedSlots), eventId]);
+        
         res.json({ message: "Availability Submitted !!"});
     } catch (error) {
-        console.error(":c Error submitting availability group event: ", error);
-        res.status(500).json({ error: ":c Failed to submit availability for group event :c" });
+        if (error.code === '23505') { 
+            console.log('Duplicate username for availability');
+            return res.status(400).json({ error: "Participant name already taken !!" });
+        } else {
+            console.error(":c Error submitting availability group event: ", error);
+            res.status(500).json({ error: ":c Failed to submit availability for group event :c" });
+        }
     }
 });
 
@@ -954,10 +957,6 @@ app.post("/api/group/:id/generate_slots", generateSlotLimit, authenticateGoogle,
         if (groupAvailability.rows.length === 0) {
             return res.status(404).json({ error: "No availability submitted yet !!" });
         }
-
-
-        // Find the optimal times
-        const todayString = new Date().toDateString();
 
         const dailyLimit = 20; // failed ai uses do add to this, i do not care.
         try {
