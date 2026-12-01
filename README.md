@@ -1,4 +1,4 @@
-![Image of Webapp main page](homepage.png)
+![Image of Webapp main page](sharcPlannerHomePage.png)
 # sharcPlanner (rawr)
 An AI powered task schedeuling assitant that breaks down goals into smaller, achievable steps and automatically syncs them to your google calendar
 
